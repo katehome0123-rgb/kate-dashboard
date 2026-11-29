@@ -20,7 +20,7 @@ export function render(ctx) {
   const allRows = E.flyerRows(ctx.data);
   const years = E.flyerYears(allRows);
   if (st.year !== 0 && !years.includes(st.year)) st.year = 0;
-  const sum = E.flyerSummary(allRows, { year: st.year });
+  const sum = E.flyerSummary(allRows, { year: st.year, leads: ctx.data['反響'] || [] });
   const rows = st.year ? allRows.filter((r) => r.year === st.year) : allRows;
   const scope = st.year ? `${st.year}年` : '累計';
 
@@ -61,7 +61,9 @@ export function render(ctx) {
       kpi('正味利益', profitEl(sum.total.net), '', sum.total.net === null ? '利益の入力がありません' : `${scope}は${profitStatus(sum.total.net)}です(利益 − 予算)`),
       kpi('利益率', pct(sum.total.marginRate), '', '利益 ÷ 売上'),
       kpi('反響', sum.total.leads === null ? '–' : `${sum.total.leads}`, '件', ''),
-      kpi('成約率', pct(sum.total.rate), '', sum.total.leads === null ? '反響件数の入力がありません' : `反響${sum.total.leads}件のうち成約${sum.total.deals}件`),
+      kpi('成約率', pct(sum.total.rate), '', sum.total.leads === null ? '反響件数の入力がありません'
+        : sum.total.fromLeads ? `決着${sum.total.deals + sum.total.lose}件のうち成約${sum.total.deals}件(結果待ち${sum.total.pending}件は除く)${sum.total.byPerson.length > 1 ? '　' + sum.total.byPerson.map((p) => `${p.name} ${p.win}/${p.win + p.lose}件=${pct(p.rate, 0)}`).join('・') : ''}`
+        : `反響${sum.total.leads}件のうち成約${sum.total.deals}件`),
       kpi('ROI', pct(sum.total.roi), '', sum.total.roi === null ? '利益の入力がありません' : '利益 ÷ 予算')),
     h('div', { class: 'card' },
       h('h2', null, `${scope}の媒体ごとの成績`),
@@ -70,7 +72,7 @@ export function render(ctx) {
           h('th', { class: 'num' }, '枚数'), h('th', { class: 'num' }, '単価'), h('th', { class: 'num' }, '反響'), h('th', { class: 'num' }, '成約'),
           h('th', { class: 'num' }, '成約率'), h('th', { class: 'num' }, '利益'), h('th', { class: 'num' }, '正味'), h('th', { class: 'num' }, '利益率'), h('th', { class: 'num' }, 'ROI'))),
         h('tbody', null, sum.rows.map((r) => sumRow(r)), sumRow(sum.total, 'tot')))),
-      h('p', { class: 'small muted' }, '単価は 予算 ÷ 枚数。反響・成約・売上・利益は、まだ結果が出ていない配布(空欄)を除いた回だけで合計しています。利益は配布から生まれた契約の利益で、広告費(予算)はまだ含んでいません。正味は 利益 − 予算 で、広告費を払った後に実際に残った金額です。黒字/赤字は正味で判断し、マイナスの場合は赤字(赤字色)で表示しています。利益率は 利益 ÷ 売上、ROIは 利益 ÷ 予算 です。')),
+      h('p', { class: 'small muted' }, '成約率は 成約 ÷ (成約 + 不成約) で、反響シート(自社)の結果から出しています。連絡つかず・返待ち・長期追客・見積り待ちなど、まだ決着がついていない反響は分母に入れていません。単価は 予算 ÷ 枚数。売上・利益は、まだ結果が出ていない配布(空欄)を除いた回だけで合計しています。利益は配布から生まれた契約の利益で、広告費(予算)はまだ含んでいません。正味は 利益 − 予算 で、広告費を払った後に実際に残った金額です。黒字/赤字は正味で判断し、マイナスの場合は赤字(赤字色)で表示しています。利益率は 利益 ÷ 売上、ROIは 利益 ÷ 予算 です。')),
     h('div', { class: 'card' },
       h('h2', null, `配布の一覧(${tabRows.length}件)`),
       mediaList.length > 1 ? h('div', { class: 'controls', style: 'margin-bottom:8px' },
