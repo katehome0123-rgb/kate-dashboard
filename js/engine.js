@@ -1158,7 +1158,21 @@ export function flyerRows(data) {
 }
 export const flyerYears = (rows) => [...new Set(rows.map((r) => r.year).filter(Boolean))].sort((a, b) => b - a);
 // 媒体ごとの集計(年を指定すればその年だけ、指定なければ累計)。売上等はデータがある配布だけで合計する
-export function flyerSummary(rows, { year = 0 } = {}) {
+// チラシ・折込の成約率は、反響シート(自社)の結果から出す(成約 ÷ (成約+不成約))。
+// 連絡つかず・返待ち・長期追客・見積り待ちなど、まだ決着がついていない反響は分母に入れない(集客分析の成約率と同じ決め方)。
+export function flyerLeadTally(leads, medias, { year = 0 } = {}) {
+  const set = new Set([].concat(medias).map((m) => String(m || '').trim()).filter(Boolean));
+  const pool = (leads || []).filter((l) => l['区分'] === '自社' && set.has(String(l['媒体'] || '').trim()) && leadDate(l) && (!year || yearOf(leadDate(l)) === year));
+  const tally = (list) => {
+    const win = list.filter((l) => l['結果'] === '成約').length;
+    const lose = list.filter((l) => l['結果'] === '不成約').length;
+    return { leads: list.length, win, lose, pending: list.length - win - lose, rate: win + lose ? win / (win + lose) : null };
+  };
+  const persons = [...new Set(pool.map((l) => l['担当'] || '(担当なし)'))];
+  const byPerson = persons.map((p) => ({ name: p, ...tally(pool.filter((l) => (l['担当'] || '(担当なし)') === p)) })).sort((a, b) => b.leads - a.leads);
+  return { ...tally(pool), byPerson };
+}
+export function flyerSummary(rows, { year = 0, leads = null } = {}) {
   const use = year ? rows.filter((r) => r.year === year) : rows;
   const line = (list) => {
     const budget = list.reduce((s, r) => s + r.budget, 0);
@@ -1181,8 +1195,15 @@ export function flyerSummary(rows, { year = 0 } = {}) {
     };
   };
   const groups = [...new Set(use.map((r) => r.media))];
-  const rowsOut = groups.map((g) => ({ name: g, ...line(use.filter((r) => r.media === g)) })).sort((a, b) => b.budget - a.budget);
-  return { rows: rowsOut, total: { name: '合計', ...line(use) } };
+  // 反響シートにその媒体の反響があれば、反響・成約・成約率は反響シートの結果で出す(手入力の反響件数・成約件数より優先)
+  const fromLeads = (base, medias) => {
+    if (!leads) return base;
+    const t = flyerLeadTally(leads, medias, { year });
+    if (!t.leads) return base;
+    return { ...base, leads: t.leads, deals: t.win, lose: t.lose, pending: t.pending, rate: t.rate, byPerson: t.byPerson, fromLeads: true };
+  };
+  const rowsOut = groups.map((g) => ({ name: g, ...fromLeads(line(use.filter((r) => r.media === g)), g) })).sort((a, b) => b.budget - a.budget);
+  return { rows: rowsOut, total: { name: '合計', ...fromLeads(line(use), groups) } };
 }
 
 // ---- 発注チェック(タスク) -------------------------------------------------
