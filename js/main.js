@@ -20,10 +20,8 @@ import * as review from './screens/review.js';
 import * as ranking from './screens/ranking.js';
 import * as customers from './screens/customers.js';
 import * as flyer from './screens/flyer.js';
-import * as leadform from './screens/leadform.js';
 import * as tasks from './screens/tasks.js';
 import * as expense from './screens/expense.js';
-import * as customerform from './screens/customerform.js';
 import * as deals from './screens/deals.js';
 import * as salary from './screens/salary.js';
 
@@ -44,32 +42,28 @@ const ICON = {
   ranking: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3',
   customers: 'M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM4 21c0-4 3.6-7 8-7s8 3 8 7',
   flyer: 'M4 4h13l3 4-3 4H4zM4 12v8m0-4h8',
-  leadform: 'M12 5v14M5 12h14',
   tasks: 'M9 11l3 3 8-8M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9',
   expense: 'M5 3h14v18l-2.5-1.5L14 21l-2-1.5L10 21l-2.5-1.5L5 21zM8 8h8M8 12h8M8 16h5',
-  customerform: 'M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM4 21c0-4 3.6-7 8-7s8 3 8 7M17 6l2 2 4-4',
   start: 'M3 21h18M6 21V9l6-5 6 5v12M10 21v-6h4v6',
   cash: 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6 10v4m12-4v4',
   deals: 'M3 7h18v13H3zM8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18',
   salary: 'M3 6h18v12H3zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 9v.01M18 9v.01M6 15v.01M18 15v.01',
 };
 const ROUTES = [
-  { id: 'home', label: 'ホーム', mod: home },
-  { id: 'leadform', label: '反響を登録', mod: leadform },
-  { id: 'customerform', label: '顧客登録', mod: customerform },
-  { id: 'expense', label: '経費入力', mod: expense },
-  { id: 'tasks', label: '発注タスク', mod: tasks },
-  { id: 'maint', label: 'メンテ', mod: maint },
   { id: 'customers', label: '顧客', mod: customers },
   { id: 'sales', label: '売上', mod: sales },
   { id: 'start', label: '着工粗利', mod: start },
-  { id: 'deals', label: '案件', mod: deals },
-  { id: 'cash', label: '入出金', mod: cash },
-  { id: 'profit', label: '利益率', mod: profit },
+  { id: 'maint', label: 'メンテ', mod: maint },
   { id: 'pl', label: '黒字赤字', mod: pl },
-  { id: 'personpl', label: '担当別収支', mod: personpl },
+  { id: 'cash', label: '入出金', mod: cash },
   { id: 'analysis', label: '集客分析', mod: analysis },
+  { id: 'deals', label: '案件', mod: deals },
+  { id: 'profit', label: '利益率', mod: profit },
+  { id: 'personpl', label: '担当別収支', mod: personpl },
   { id: 'annual', label: '年間収支', mod: annual },
+  { id: 'home', label: 'ホーム', mod: home },
+  { id: 'expense', label: '経費入力', mod: expense },
+  { id: 'tasks', label: '発注タスク', mod: tasks },
   { id: 'ratio', label: '割合', mod: ratio },
   { id: 'flyer', label: 'チラシ', mod: flyer },
   { id: 'incentive', label: 'インセン', mod: incentive },
@@ -99,7 +93,7 @@ function draw() {
     h('div', { class: 'brand' }, 'ケイトホーム', h('small', null, '経営ダッシュボード')),
     ROUTES.map((r) => h('a', { href: `#/${r.id}`, 'aria-current': r.id === route.id ? 'page' : null }, icon(ICON[r.id]), r.label)));
   const bar = h('div', { class: 'controls', style: 'justify-content:flex-end;margin-bottom:4px' },
-    DEMO ? h('span', { class: 'small muted' }, '練習用データを表示中') : h('span', { class: 'small muted' }, ctx.loadedAt ? `更新 ${ctx.loadedAt.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}` : ''),
+    DEMO ? h('span', { class: 'small muted' }, '綄習用データを表示中') : h('span', { class: 'small muted' }, ctx.loadedAt ? `更新 ${ctx.loadedAt.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}` : ''),
     DEMO ? null : h('button', { class: 'btn', type: 'button', onclick: () => boot(true) }, '最新に更新'),
     h('button', { class: 'btn', type: 'button', onclick: () => { const dark = matchMedia('(prefers-color-scheme: dark)').matches; const cur = document.documentElement.getAttribute('data-theme') || (dark ? 'dark' : 'light'); setTheme(cur === 'dark' ? 'light' : 'dark'); }, 'aria-label': '明るさを切り替え' }, '明/暗'),
     DEMO ? null : h('button', { class: 'btn', type: 'button', onclick: () => { signOut(); location.reload(); } }, 'ログアウト'));
