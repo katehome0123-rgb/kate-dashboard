@@ -1,8 +1,28 @@
-import { h, segmented } from '../ui.js';
+import { h, segmented, trendEl } from '../ui.js';
 import * as E from '../engine.js';
 
-// 集客分析: 成約率 = 成約 ÷ (成約+不成約)
+// 集客分析: 成約率・利益率・割合をまとめて見るタブ画面
+const SUBS = [
+  { value: 'closing', label: '成約率' },
+  { value: 'profit', label: '利益率' },
+  { value: 'ratio', label: '割合' },
+];
+
 export function render(ctx) {
+  const st = ctx.state;
+  if (!SUBS.some((s) => s.value === st.analysisTab)) st.analysisTab = 'closing';
+  const tabSel = segmented(SUBS, st.analysisTab, (v) => { st.analysisTab = v; ctx.rerender(); }, '見方');
+  const body = st.analysisTab === 'profit' ? renderProfit(ctx)
+    : st.analysisTab === 'ratio' ? renderRatio(ctx)
+    : renderClosing(ctx);
+  return h('div', null,
+    h('div', { class: 'head' }, h('div', null, h('h1', null, '集客分析'), h('div', { class: 'sub' }, '成約率・利益率・割合をまとめて見ます'))),
+    h('div', { class: 'controls' }, tabSel),
+    body);
+}
+
+// ---- 成約率 = 成約 ÷ (成約+不成約) ------------------------------------------
+function renderClosing(ctx) {
   const st = ctx.state;
   const years = E.leadYears(ctx.data['反響']);
   const active = new Set(E.activePersons(ctx.data, ctx.custs));
@@ -31,8 +51,6 @@ export function render(ctx) {
 
   const scope = `${st.aYear ? st.aYear + '年' : '累計'}・${st.person || '全体'}`;
   return h('div', null,
-    h('div', { class: 'head' }, h('div', null, h('h1', null, '集客分析'),
-      h('div', { class: 'sub' }, '成約率 = 成約 ÷ (成約 + 不成約)。年は反響日の年です(訪販は見積日の年)'))),
     h('div', { class: 'controls' },
       segmented([{ value: 0, label: '累計' }, ...years.map((y) => ({ value: y, label: `${y}年` }))], st.aYear, (v) => { st.aYear = v; ctx.rerender(); }, '期間'),
       sel),
@@ -73,4 +91,72 @@ function portalCard(ctx, scope) {
       + (ps.missing ? `、紹介数・番手が空欄のポータル案件 ${ps.missing}件は含めていません。` : '。')));
   }
   return h('div', { class: 'card' }, body);
+}
+
+// ---- 利益率 = 着地利益 ÷ 税抜売上。媒体 × 年、前の年との比較つき -------------------
+function renderProfit(ctx) {
+  const st = (ctx.state.profitTab ||= '');
+  const persons = E.profitPersons(ctx.data, ctx.custs);
+  const tab = st === '' || persons.includes(st) ? st : '';
+  const base = tab ? E.forPerson(ctx.custs, tab) : ctx.custs;
+  const pm = E.profitByMedia(base);
+  const { years } = pm;
+  const cnt = (c) => (c.doneCount < c.count ? `${c.count}件(完工${c.doneCount})` : `${c.count}件`);
+  const cellTd = (c) => h('td', { class: 'num' },
+    c.rate === null ? '–' : E.fmtPct(c.rate, 1),
+    c.count ? h('div', { class: 'small muted' }, cnt(c)) : null,
+    c.count ? h('div', { class: 'small muted' }, `売上${E.fmtMan(c.sales, 0)}万・利益${E.fmtMan(E.yenToMan(c.landing), 0)}万`) : null);
+  const trendTd = (r) => {
+    const y = years[years.length - 1];
+    const d = E.trend(r.byYear, years, y);
+    return h('td', null, trendEl(d), d === null ? null : h('div', { class: 'small muted' }, `${years[years.length - 2]}年比`));
+  };
+  const line = (r, cls) => h('tr', { class: cls || '' },
+    h('td', null, r.group),
+    years.map((y) => cellTd(r.byYear[y])),
+    cellTd(r.total),
+    trendTd(r));
+  return h('div', null,
+    h('div', { class: 'controls' },
+      segmented([...persons.map((p) => ({ value: p, label: p })), { value: '', label: '全体' }], tab, (v) => { ctx.state.profitTab = v; ctx.rerender(); }, '表示する人')),
+    h('div', { class: 'card' },
+      h('h2', null, '利益率(着地利益 ÷ 税抜売上)'),
+      h('div', { class: 'tablewrap' }, h('table', null,
+        h('thead', null, h('tr', null, h('th', null, '媒体'), years.map((y) => h('th', { class: 'num' }, `${y}年`)), h('th', { class: 'num' }, '累計'), h('th', null, '変化'))),
+        h('tbody', null,
+          pm.rows.map((r) => line(r)),
+          line(pm.all, 'tot'),
+          pm.extra.length ? h('tr', { class: 'sec' }, h('td', { colspan: years.length + 3 }, '参考(契約本数には数えない案件)')) : null,
+          pm.extra.map((r) => line(r))))),
+      h('p', { class: 'small muted' }, '訪問には足場、ポータルにはヌリカエ・窓口・リショップを含めています。「全体」は追加・下請けも含めた数字で、媒体の行は含めていません。完工日が入っていない案件は経費が確定していないため、件数には数えても利益率・売上・利益の計算には入れていません(表の「完工○」は計算に使った件数)。売上は契約金額(税込・万円)の合計、利益は着地利益(税抜売上－実際の経費・万円)の合計です。' + (tab ? `${tab}さんの表は、${tab}さんがクロ(担当C)またはアポ(担当A)の案件を、売上と同じ割合(クロ40%・アポ60%)で数えた利益率・売上・利益です。件数は共同担当でも1件と数えます。` : ''))));
+}
+
+// ---- 割合: 集客経路ごとの契約件数・割合・売上・利益・利益率 --------------------------
+const manYen = (n) => Math.round(n).toLocaleString('ja-JP');
+const pctR = (x, d = 1) => (x === null || x === undefined ? '–' : `${(x * 100).toFixed(d)}%`);
+function renderRatio(ctx) {
+  const st = (ctx.state.ratio ||= { year: 0, by: 'route' });
+  const years = E.yearsOfCustomers(ctx.custs);
+  if (st.year !== 0 && !years.includes(st.year)) st.year = 0;
+  const cur = E.routeShare(ctx.custs, { year: st.year || null, by: st.by });
+  const scope = st.year ? `${st.year}年` : '累計';
+  const rowEl = (r, cls) => h('tr', { class: cls },
+    h('td', { class: 'nowrap' }, r.name),
+    h('td', { class: 'num' }, r.count),
+    h('td', { class: 'num' }, pctR(r.shareCount)),
+    h('td', { class: 'num' }, manYen(r.sales)),
+    h('td', { class: `num ${r.profit < 0 ? 'negv' : ''}` }, r.doneCount ? manYen(r.profit) : '–'),
+    h('td', { class: `num strongv ${r.rate !== null && r.rate < 0 ? 'negv' : ''}` }, pctR(r.rate),
+      r.count ? h('div', { class: 'tiny muted' }, `完工${r.doneCount}/${r.count}`) : null));
+  return h('div', null,
+    h('div', { class: 'controls' },
+      segmented([{ value: 0, label: '累計' }, ...years.map((y) => ({ value: y, label: `${y}年` }))], st.year, (v) => { st.year = v; ctx.rerender(); }, '期間'),
+      segmented([{ value: 'route', label: '集客経路ごと' }, { value: 'group', label: 'まとめて' }], st.by, (v) => { st.by = v; ctx.rerender(); }, '分け方')),
+    h('div', { class: 'card' },
+      h('h2', null, `${scope}の集客経路ごとの成績`),
+      cur.total.count === 0 ? h('p', { class: 'notice' }, 'この期間の契約がありません。') : h('div', { class: 'tablewrap' }, h('table', { class: 'ratiotable' },
+        h('thead', null, h('tr', null, h('th', null, st.by === 'group' ? '媒体' : '集客経路'), h('th', { class: 'num' }, '契約件数'), h('th', { class: 'num' }, '割合'),
+          h('th', { class: 'num' }, '売上(万円)'), h('th', { class: 'num' }, '利益(万円)'), h('th', { class: 'num' }, '利益率'))),
+        h('tbody', null, cur.rows.map((r) => rowEl(r)), rowEl(cur.total, 'tot')))),
+      h('p', { class: 'small muted' }, '売上は税込です。利益は 税抜売上 − 実際の経費(着地利益)、利益率は 利益 ÷ 税抜売上 で、完工日が入っている案件だけで計算しています(下の「完工◯/◯」は、その件数 / 契約件数)。割合は契約件数の割合です。追加工事(集客経路が「追加」・顧客名に「邸追」)と下請け(MIRAI)は、集客ではないので入れていません。')));
 }
