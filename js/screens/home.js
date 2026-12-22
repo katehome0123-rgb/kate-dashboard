@@ -1,4 +1,4 @@
-import { h, alertSection } from '../ui.js';
+import { h, alertSection, kpi } from '../ui.js';
 import * as E from '../engine.js';
 
 const TASK_STAGE_LEAD = {
@@ -9,22 +9,25 @@ const TASK_STAGE_LEAD = {
   startmonth: (s) => `着工から1か月たっても、次の項目にチェックが入っていない案件です:${s.items.join('・')}`,
 };
 
+// 警告(三角に!)のアイコン。アラートKPIカード共通で使う
+const WARN_ICON = 'M12 2L22 20H2L12 2ZM12 9v5M12 17h.01';
+
 // ホーム = 案件アラート(ポータルの見積り忘れ・キャンセル期限)と、発注タスクの遅れアラート。メンテのアラートは「メンテ」タブ。
 export function render(ctx) {
   const today = E.todayStr();
   ctx.state.alertAll ||= {};
   const l = E.buildLeadAlerts(ctx.data, today);
   const stages = E.buildSiteTaskAlerts(ctx.data, today);
-  const kpi = (cls, label, n) => h('div', { class: `card kpi alertkpi ${cls}` }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, n, h('small', null, '件')));
+  const alertKpi = (label, n) => kpi(label, n, '件', null, { icon: WARN_ICON, cls: 'alertkpi urgent' });
   const taskTotal = stages.reduce((a, s) => a + s.rows.length, 0);
   const none = l.estimate.length + l.cancel.length + taskTotal === 0;
 
   return h('div', null,
     h('div', { class: 'head' }, h('div', null, h('h1', null, 'ホーム'), h('div', { class: 'sub' }, `案件アラート・発注タスクの遅れアラート(${today} 時点)`))),
     h('div', { class: 'grid' },
-      kpi('urgent', '▲ 見積り忘れ(ポータル)', l.estimate.length),
-      kpi('urgent', '▲ キャンセル期限が近い(ポータル)', l.cancel.length),
-      ...stages.map((s) => kpi('urgent', `▲ ${s.label}(発注タスク)`, s.rows.length))),
+      alertKpi('▲ 見積り忘れ(ポータル)', l.estimate.length),
+      alertKpi('▲ キャンセル期限が近い(ポータル)', l.cancel.length),
+      ...stages.map((s) => alertKpi(`▲ ${s.label}(発注タスク)`, s.rows.length))),
     none ? h('div', { class: 'card' }, h('h2', null, '✓ いま対応が必要な案件はありません')) : null,
 
     l.estimate.length ? alertSection(ctx, 'estimate', {
