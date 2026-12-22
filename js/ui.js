@@ -23,6 +23,13 @@ export function s(tag, attrs, ...kids) {
   return el;
 }
 
+// アイコン用の小さなSVGパスをラップする(main.jsのICONと同じ描き方)
+export function iconSvg(d) {
+  const svg = s('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+  svg.append(s('path', { d }));
+  return svg;
+}
+
 // ---- 切り替えボタン(年など) -------------------------------------
 export function segmented(options, value, onChange, label) {
   const box = h('div', { class: 'seg', role: 'group', 'aria-label': label || '切り替え' });
@@ -122,6 +129,54 @@ export function barChart({ labels, series, unit = '万円', height = 240, toolti
   return wrap;
 }
 
+// 折れ線グラフ(単一系列。推移を見る用。slotは色のキー、既定はアクセント色)
+export function lineChart({ labels, values, unit = '万円', height = 220, slot = null, tooltip }) {
+  const wrap = h('div', { class: 'chart' });
+  const box = h('div');
+  wrap.append(box);
+  const draw = () => {
+    const W = Math.max(280, box.clientWidth || 640);
+    const m = { l: 44, r: 8, t: 22, b: 26 };
+    const iw = W - m.l - m.r, ih = height - m.t - m.b;
+    const max = niceMax(Math.max(...values, 0));
+    const color = slot ? cssVar(`--s${slot}`) : cssVar('--accent');
+    const x = (i) => m.l + (labels.length > 1 ? (iw * i) / (labels.length - 1) : iw / 2);
+    const y = (v) => m.t + ih - (v / max) * ih;
+    const svg = s('svg', { viewBox: `0 0 ${W} ${height}`, role: 'img', 'aria-label': `推移グラフ(${unit})` });
+    const ticks = 4;
+    for (let i = 0; i <= ticks; i++) {
+      const v = (max / ticks) * i;
+      svg.append(s('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: cssVar('--grid'), 'stroke-width': 1 }));
+      svg.append(s('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: cssVar('--ink2') }, Math.round(v).toLocaleString('ja-JP')));
+    }
+    const pts = values.map((v, i) => [x(i), y(v)]);
+    if (pts.length) {
+      const line = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0]},${p[1]}`).join(' ');
+      const area = `${line} L${pts[pts.length - 1][0]},${y(0)} L${pts[0][0]},${y(0)} Z`;
+      svg.append(s('path', { d: area, fill: color, opacity: 0.12, stroke: 'none' }));
+      svg.append(s('path', { d: line, fill: 'none', stroke: color, 'stroke-width': 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    }
+    labels.forEach((lb, i) => {
+      svg.append(s('circle', { cx: x(i), cy: y(values[i] || 0), r: 3.5, fill: color, stroke: cssVar('--panel'), 'stroke-width': 1.5 }));
+      svg.append(s('text', { x: x(i), y: height - 8, 'text-anchor': 'middle', 'font-size': 11, fill: cssVar('--ink2') }, lb));
+      const hit = s('rect', { x: Math.max(m.l, x(i) - iw / labels.length / 2), y: m.t, width: iw / labels.length, height: ih + m.b, fill: 'transparent', tabindex: 0, 'aria-label': tooltip ? tooltip(i).title : lb });
+      const show = (e) => { if (!tooltip) return; const t = tooltip(i); showTip(e, t.title, t.rows); };
+      hit.addEventListener('pointermove', show);
+      hit.addEventListener('pointerdown', show);
+      hit.addEventListener('pointerleave', hideTip);
+      hit.addEventListener('focus', () => { const b = hit.getBoundingClientRect(); show({ clientX: b.left + b.width / 2, clientY: b.top + 20 }); });
+      hit.addEventListener('blur', hideTip);
+      svg.append(hit);
+    });
+    svg.append(s('text', { x: 2, y: 10, 'font-size': 11, fill: cssVar('--ink2') }, `単位: ${unit}`));
+    box.replaceChildren(svg);
+  };
+  wrap.__draw = draw;
+  requestAnimationFrame(draw);
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => draw()).observe(box);
+  return wrap;
+}
+
 // 横棒つきの数字セル(成約率など)
 export function barCell(ratio, text, slot = 1) {
   const track = h('span', { class: 'track' }, ratio === null ? null
@@ -129,11 +184,16 @@ export function barCell(ratio, text, slot = 1) {
   return h('div', { class: 'barcell' }, track, h('span', { class: 'num' }, text));
 }
 
-export function kpi(label, value, unit, note) {
-  return h('div', { class: 'card kpi' },
-    h('div', { class: 'label' }, label),
-    h('div', { class: 'value' }, value, unit ? h('small', null, unit) : null),
-    note ? h('div', { class: 'note' }, note) : null);
+// KPIカード。icon(SVGのd属性の文字列)とtrend({dir:'up'|'down'|'flat', text})、cls(追加クラス)は任意
+export function kpi(label, value, unit, note, opts = {}) {
+  const { icon, trend, cls } = opts;
+  return h('div', { class: `card kpi${cls ? ' ' + cls : ''}` },
+    icon ? h('div', { class: 'kpi-ico' }, iconSvg(icon)) : null,
+    h('div', { class: 'kpi-main' },
+      h('div', { class: 'label' }, label),
+      h('div', { class: 'value' }, value, unit ? h('small', null, unit) : null),
+      note ? h('div', { class: 'note' }, note) : null,
+      trend ? h('div', { class: `ktrend ${trend.dir}` }, trend.dir === 'up' ? '▲' : trend.dir === 'down' ? '▼' : '→', ' ', trend.text) : null));
 }
 
 export function trendEl(diff) {
@@ -176,4 +236,3 @@ export function alertSection(ctx, key, { level, title, lead, columns, rows, rowC
     rows.length > ALERT_LIMIT ? h('div', { class: 'controls', style: 'margin:10px 0 0' },
       h('button', { class: 'btn', type: 'button', onclick: () => { ctx.state.alertAll[key] = !all; ctx.rerender(); } }, all ? '先頭だけ表示' : `すべて表示(${rows.length}件)`)) : null);
 }
-
