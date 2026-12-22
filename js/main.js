@@ -6,7 +6,6 @@ import { enrichAll } from './engine.js';
 import * as home from './screens/home.js';
 import * as sales from './screens/sales.js';
 import * as analysis from './screens/analysis.js';
-import * as profit from './screens/profit.js';
 import * as pl from './screens/pl.js';
 import * as personpl from './screens/personpl.js';
 import * as cash from './screens/cash.js';
@@ -14,14 +13,11 @@ import * as maint from './screens/maint.js';
 import * as incentive from './screens/incentive.js';
 import * as annual from './screens/annual.js';
 import * as start from './screens/start.js';
-import * as ratio from './screens/ratio.js';
 import * as map from './screens/map.js';
 import * as review from './screens/review.js';
 import * as ranking from './screens/ranking.js';
 import * as customers from './screens/customers.js';
 import * as flyer from './screens/flyer.js';
-import * as tasks from './screens/tasks.js';
-import * as expense from './screens/expense.js';
 import * as deals from './screens/deals.js';
 import * as salary from './screens/salary.js';
 
@@ -30,26 +26,23 @@ const ICON = {
   home: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   sales: 'M4 20V10m6 10V4m6 16v-7m4 7H2',
   analysis: 'M12 3a9 9 0 1 0 9 9h-9zM15 3.5A9 9 0 0 1 20.5 9H15z',
-  profit: 'M3 17l6-6 4 4 8-9m0 0h-5m5 0v5',
   pl: 'M12 3v4M6 7h12M6 7l-3 7a4 4 0 0 0 8 0zM18 7l-3 7a4 4 0 0 0 8 0zM9 21h6',
   personpl: 'M8 21V10m4 11V3m4 18v-7M4 21h16',
   maint: 'M14.7 6.3a4 4 0 0 0-5 5L3 18l3 3 6.7-6.7a4 4 0 0 0 5-5l-2.5 2.5-2.2-.6-.6-2.2z',
   incentive: 'M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3 4.5 1.3 4.5 3-2 3-4.5 3-4.5-1.3-4.5-3',
   annual: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4M8 14h3m2 0h3m-8 3h3',
-  ratio: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
   map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14m6-12v14',
   review: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
   ranking: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3',
   customers: 'M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM4 21c0-4 3.6-7 8-7s8 3 8 7',
   flyer: 'M4 4h13l3 4-3 4H4zM4 12v8m0-4h8',
-  tasks: 'M9 11l3 3 8-8M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9',
-  expense: 'M5 3h14v18l-2.5-1.5L14 21l-2-1.5L10 21l-2.5-1.5L5 21zM8 8h8M8 12h8M8 16h5',
   start: 'M3 21h18M6 21V9l6-5 6 5v12M10 21v-6h4v6',
   cash: 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6 10v4m12-4v4',
   deals: 'M3 7h18v13H3zM8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18',
   salary: 'M3 6h18v12H3zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 9v.01M18 9v.01M6 15v.01M18 15v.01',
 };
 const ROUTES = [
+  { id: 'home', label: 'ホーム', mod: home },
   { id: 'customers', label: '顧客', mod: customers },
   { id: 'sales', label: '売上', mod: sales },
   { id: 'start', label: '着工粗利', mod: start },
@@ -58,13 +51,8 @@ const ROUTES = [
   { id: 'cash', label: '入出金', mod: cash },
   { id: 'analysis', label: '集客分析', mod: analysis },
   { id: 'deals', label: '案件', mod: deals },
-  { id: 'profit', label: '利益率', mod: profit },
   { id: 'personpl', label: '担当別収支', mod: personpl },
   { id: 'annual', label: '年間収支', mod: annual },
-  { id: 'home', label: 'ホーム', mod: home },
-  { id: 'expense', label: '経費入力', mod: expense },
-  { id: 'tasks', label: '発注タスク', mod: tasks },
-  { id: 'ratio', label: '割合', mod: ratio },
   { id: 'flyer', label: 'チラシ', mod: flyer },
   { id: 'incentive', label: 'インセン', mod: incentive },
   { id: 'salary', label: '年収', mod: salary },

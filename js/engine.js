@@ -1317,3 +1317,106 @@ export function salaryYear(data, person, year) {
   const totalCommission = rows.reduce((sum, r) => sum + r.commission, 0);
   return { rows, totalBase, totalCommission, total: totalBase + totalCommission };
 }
+
+// ---- 担当別収支(営業担当ごとの、会社に残した利益と給料・役員報酬の比較) --------------------
+// 利益 = 契約ごとの着地利益(税抜売上−実際の経費)を、取り分の割合(クロとアポがいる案件はクロ40%・アポ60%、
+// どちらか一方だけなら100%)で按分した金額の合計。
+// ポータル(ヌリカエ・窓口・リショップ・ぬりマッチ・プレマスタイル)の案件は、成約手数料の目安額(契約金額×ヌリカエ10%・
+// リショップ5%。他の媒体は0%)を経費としてあつかい、経費の「その他」が目安額の90%未満のときだけ差額を上乗せで差し引く。
+// さらに、紹介料(年間収支シートの「紹介料」の合計を、その年のポータル反響件数の割合で按分)を年ごとに差し引く。
+// 追加工事(集客経路が「追加」、または顧客名に「邸追」が入る案件)は、顧客シートの「収支に含める」の列に印がある案件だけを数える。
+// ソーラー(集客経路=MIRAIの下請け案件)はそのまま数える(他の集計では除外している「追加・下請け」のうち、下請けのみここでは数える)。
+// 給料・役員報酬は、佳人(役員)なら年間収支シートの役員報酬の実額(今年はまだ終わっていない月を除く)、
+// 塩野なら給与データシートの基本給+歩合の実額(今月分が未入力の場合は、直近の基本給だけを仮で1か月分足す)。
+export const SABETSU_PERSONS = ['佳人', '塩野'];
+export const SABETSU_DIRECTOR_PERSON = '佳人';
+const SABETSU_COMMISSION_RATE = { ヌリカエ: 0.1, リショップ: 0.05 }; // 他の媒体は0%(差し引きなし)
+const SABETSU_NO_FLAG = /^(×|✕|x|-|ー|なし|無|未|false|0)$/i;
+// 「収支に含める」列に有効な印があるか(空・×・なしなどは対象外)
+export const sabetsuIncludeFlag = (c) => {
+  const v = String(c['収支に含める'] ?? '').trim();
+  return v !== '' && !SABETSU_NO_FLAG.test(v);
+};
+const sabetsuCategory = (c) => (c._sub ? 'solar' : c._add ? 'add' : isPlPortal(c) ? 'portal' : 'own');
+const sabetsuDealIncluded = (c) => (c._add ? sabetsuIncludeFlag(c) : true);
+const sabetsuCommissionEstimate = (c) => c._sales * 10000 * (SABETSU_COMMISSION_RATE[String(c['集客経路'] || '').trim()] || 0);
+const sabetsuCommissionTopup = (c) => {
+  const est = sabetsuCommissionEstimate(c);
+  if (!est) return 0;
+  const entered = num(c['その他']);
+  return entered < est * 0.9 ? est - entered : 0;
+};
+// 塩野の給料(基本給+歩合の実額・円)。今年分でまだ今月のデータが入っていなければ、直近の基本給を仮で1か月分足す
+function sabetsuSalaryPay(data, person, year, today) {
+  const rep = salaryYear(data, person, year);
+  const nowY = Number(today.slice(0, 4)), nowM = Number(today.slice(5, 7));
+  if (year !== nowY || rep.rows.some((r) => r.month === nowM)) return rep.total;
+  const last = rep.rows[rep.rows.length - 1];
+  return rep.total + (last ? last.base : 0);
+}
+// 対象者Xの、ある年(nullなら累計)の収支
+export function sabetsuPersonYear(data, custs, portalLeads, person, year, today = todayStr()) {
+  const rows = custs.filter((c) => c['契約日'] && c['契約日'] <= today && (year === null || c._year === year) && plShare(c, person) > 0 && sabetsuDealIncluded(c));
+  const deals = rows.map((c) => {
+    const share = plShare(c, person);
+    const category = sabetsuCategory(c);
+    const topup = category === 'portal' ? sabetsuCommissionTopup(c) : 0;
+    return {
+      name: c['顧客名'], contractDate: c['契約日'], route: c['集客経路'] || '', category, share,
+      profit: (c._landing - topup) * share, predicted: !c._done, missingCommission: topup > 0,
+    };
+  });
+  const sumCat = (cat) => deals.filter((d) => d.category === cat).reduce((s, d) => s + d.profit, 0);
+  const own = sumCat('own'), portalBeforeReferral = sumCat('portal'), solar = sumCat('solar'), add = sumCat('add');
+  const addCount = deals.filter((d) => d.category === 'add').length;
+  const solarCount = deals.filter((d) => d.category === 'solar').length;
+  const years = year === null ? [...new Set(rows.map((c) => c._year).filter(Boolean))] : [year];
+  const referral = years.reduce((s, y) => {
+    const leads = portalLeads.filter((l) => yearOf(l['反響日']) === y);
+    const mine = leads.filter((l) => l['担当'] === person).length;
+    if (!leads.length || !mine) return s;
+    return s + annualItemAbsMan(data, custs, y, '紹介料', completedMonths(y, today)) * 10000 * (mine / leads.length);
+  }, 0);
+  const portal = portalBeforeReferral - referral;
+  const total = own + portal + solar + add;
+  const isDirector = person === SABETSU_DIRECTOR_PERSON;
+  const payYears = year === null ? [...new Set(custs.filter((c) => plShare(c, person) > 0).map((c) => c._year).filter(Boolean))] : [year];
+  const pay = payYears.reduce((s, y) => s + (isDirector
+    ? annualItemAbsMan(data, custs, y, '役員報酬', completedMonths(y, today)) * 10000
+    : sabetsuSalaryPay(data, person, y, today)), 0);
+  const diff = total - pay;
+  return { year, count: rows.length, total, pay, diff, own, portal, portalBeforeReferral, referral, solar, add, addCount, solarCount, deals };
+}
+// 対象者が1件でも関わった契約年の一覧(古い順)
+export function sabetsuPersonYears(custs, person) {
+  return [...new Set(custs.filter((c) => plShare(c, person) > 0).map((c) => c._year).filter(Boolean))].sort((a, b) => a - b);
+}
+// 対象者Xの、年ごとの行+合計行
+export function sabetsuPersonReport(data, custs, person, today = todayStr()) {
+  const portalLeads = plPortalLeads(data, today);
+  const years = sabetsuPersonYears(custs, person);
+  const rows = years.map((y) => sabetsuPersonYear(data, custs, portalLeads, person, y, today));
+  const total = sabetsuPersonYear(data, custs, portalLeads, person, null, today);
+  return { person, years, rows, total };
+}
+// チラシ・折込シートの予算の合計(円)。会社全体の費用。year が 0/null なら全期間
+export function sabetsuFlyerCostYen(data, year) {
+  return flyerRows(data).filter((r) => !year || r.year === year).reduce((s, r) => s + r.budget, 0);
+}
+// 成約手数料が未入力のポータル案件(会社全体・ヌリカエ/リショップだけが対象。経費の「その他」が目安額の90%未満のもの)
+export function sabetsuMissingCommissionList(custs, today = todayStr()) {
+  const out = [];
+  for (const c of custs) {
+    if (!c['契約日'] || c['契約日'] > today || !isPlPortal(c)) continue;
+    const est = sabetsuCommissionEstimate(c);
+    if (!est) continue;
+    const entered = num(c['その他']);
+    if (entered >= est * 0.9) continue;
+    out.push({
+      name: c['顧客名'], contractDate: c['契約日'], route: c['集客経路'] || '',
+      person: [c['担当C'], c['担当A']].filter(Boolean).join('・'),
+      estimate: Math.round(est), entered: Math.round(entered), topup: Math.round(est - entered),
+    });
+  }
+  return out.sort((a, b) => String(b.contractDate).localeCompare(String(a.contractDate)));
+}
