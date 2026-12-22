@@ -7,17 +7,19 @@
   --ink: #0b0b0b;
   --ink2: #52514e;
   --ink3: #7a7975;
-  --accent: #2a78d6;
+  --accent: #189458;
   --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
   --s5: #e87ba4; --s6: #008300; --s7: #4a3aa7; --s8: #e34948;
   --good: #0f7b4f; --bad: #c4322f; --neutral: #f0efec;
   --shadow: 0 1px 2px rgba(0,0,0,.06);
+  /* サイドバーは明暗モードに関係なく常にこの濃色(どのテーマでも同じ見た目) */
+  --navbg: #181d19; --navbg2: #262e27; --navink: #eef1ee; --navink2: #8d9890; --navaccent: #1f9d5c;
   color-scheme: light;
 }
 :root[data-theme="dark"] {
   --surface: #1a1a19; --panel: #232322; --line: #3a3a37; --grid: #2f2f2d;
   --ink: #ffffff; --ink2: #c3c2b7; --ink3: #94938a;
-  --accent: #3987e5;
+  --accent: #2bbd77;
   --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
   --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
   --good: #4cc38a; --bad: #ff8a80; --neutral: #383835;
@@ -28,7 +30,7 @@
   :root:not([data-theme="light"]) {
     --surface: #1a1a19; --panel: #232322; --line: #3a3a37; --grid: #2f2f2d;
     --ink: #ffffff; --ink2: #c3c2b7; --ink3: #94938a;
-    --accent: #3987e5;
+    --accent: #2bbd77;
     --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
     --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
     --good: #4cc38a; --bad: #ff8a80; --neutral: #383835;
@@ -52,30 +54,46 @@ h2 { font-size: 16px; }
 .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 
 /* ---- レイアウト ---- */
-.app { display: grid; grid-template-columns: 208px 1fr; min-height: 100vh; min-height: 100dvh; }
-.nav { border-right: 1px solid var(--line); padding: 20px 12px; position: sticky; top: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; overscroll-behavior: contain; }
-.brand { font-weight: 700; font-size: 15px; padding: 4px 10px 16px; }
-.brand small { display: block; font-weight: 400; color: var(--ink2); font-size: 12px; }
-.nav a {
-  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px;
-  color: var(--ink2); text-decoration: none; font-weight: 500; min-height: 44px;
+.app { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; min-height: 100dvh; background: var(--surface); }
+.nav {
+  background: var(--navbg); color: var(--navink);
+  padding: 18px 10px; position: sticky; top: 0; height: 100vh; height: 100dvh;
+  display: flex; flex-direction: column; gap: 2px; overflow-y: auto; overscroll-behavior: contain;
 }
-.nav a[aria-current="page"] { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--ink); font-weight: 700; }
-.nav a:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.brand { font-weight: 700; font-size: 15px; padding: 6px 12px 18px; color: #fff; display: flex; align-items: center; gap: 9px; }
+.brand .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--navaccent); flex: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--navaccent) 30%, transparent); }
+.brand small { display: block; font-weight: 400; color: var(--navink2); font-size: 11.5px; margin-top: 1px; }
+.nav a {
+  display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: 9px;
+  color: var(--navink2); text-decoration: none; font-weight: 500; min-height: 44px;
+}
+.nav a[aria-current="page"] { background: var(--navaccent); color: #fff; font-weight: 700; }
+.nav a:hover:not([aria-current="page"]) { background: var(--navbg2); color: var(--navink); }
 .nav svg { width: 20px; height: 20px; flex: none; }
 .nav .spacer { flex: 1; }
-.main { padding: 24px clamp(16px, 3vw, 40px) 64px; max-width: 1180px; width: 100%; min-width: 0; }
+.main { padding: 26px clamp(16px, 3vw, 40px) 64px; max-width: 1180px; width: 100%; min-width: 0; }
 .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .head .sub { color: var(--ink2); font-size: 13px; }
 
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; box-shadow: var(--shadow); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); }
 .card + .card, .grid + .card, .card + .grid { margin-top: 16px; }
 .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 .grid > .card { margin-top: 0; }
+.kpi { display: flex; align-items: flex-start; gap: 12px; }
+.kpi .kpi-ico {
+  width: 38px; height: 38px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
+}
+.kpi .kpi-ico svg { width: 19px; height: 19px; }
+.kpi.urgent .kpi-ico, .kpi.alertkpi.urgent .kpi-ico { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
+.kpi.watch .kpi-ico, .kpi.alertkpi.watch .kpi-ico { background: color-mix(in srgb, var(--s4) 20%, transparent); color: var(--s4); }
+.kpi .kpi-main { min-width: 0; flex: 1; }
 .kpi .label { color: var(--ink2); font-size: 13px; }
 .kpi .value { font-size: 26px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
 .kpi .value small { font-size: 13px; font-weight: 500; color: var(--ink2); margin-left: 3px; }
 .kpi .note { color: var(--ink2); font-size: 12.5px; margin-top: 2px; }
+.kpi .ktrend { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; margin-top: 4px; }
+.kpi .ktrend.up { color: var(--good); } .kpi .ktrend.down { color: var(--bad); } .kpi .ktrend.flat { color: var(--ink2); }
 
 /* ---- 操作部品 ---- */
 .controls { display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
@@ -132,8 +150,8 @@ td.sub { padding-left: 24px; }
   .nav { overflow-x: auto; }
   .app { grid-template-columns: minmax(0, 1fr); }
   .nav {
-    position: fixed; z-index: 20; bottom: 0; left: 0; right: 0; top: auto; height: auto; flex-direction: row; border-right: 0;
-    border-top: 1px solid var(--line); background: var(--surface); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); gap: 2px;
+    position: fixed; z-index: 20; bottom: 0; left: 0; right: 0; top: auto; height: auto; flex-direction: row;
+    border-top: 1px solid var(--navbg2); background: var(--navbg); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); gap: 2px;
   }
   .nav .brand, .nav .spacer, .nav .extra { display: none; }
   .nav a { flex: 1 0 auto; min-width: 66px; flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 11px; justify-content: center; text-align: center; }
